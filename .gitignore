@@ -26,6 +26,12 @@
 .claude/
 .mcp.json
 
+# Files the agent packs write into a project, each under .agents/<pack>/.
+# Everything here, the code-style overrides included, is local to each
+# machine and intentionally not tracked.
+.agents/code-style/
+.agents/question-assist/
+
 # Visual Studio database file
 *.VC.db
 
