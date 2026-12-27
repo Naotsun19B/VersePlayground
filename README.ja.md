@@ -41,15 +41,38 @@ Verse のコマンドラインツール `verse.exe` をビルドします。あ�
 7. VS Code が入っていれば、Verse Playground 拡張を入れるかを尋ねられる（[VS Code](#vs-code) を参照）。
    `-InstallExtension Yes` / `-InstallExtension No` を付けると質問せずに決める。
 
-エンジンは既定で `UnrealEngine/` に置かれます。別の場所にするときは `-InstallDir` を指定します。
+日本語や絵文字を含むパスや引数を使う場合は、`ue6-main-f9f48a4bf1b9` または `ue6-main-7dc0dff55638` を選びます。
+既に `verse.exe` がある場合も、このリポジトリを更新してから `Setup.bat` を再実行し、`verse-utf8-arguments` パッチを当てて
+ビルドし直してください。前回 `-InstallDir` を使った場合は、同じ場所をもう一度指定します。
+
+### エンジンの配置先を選ぶ
+
+この2版を選ぶと、Setup は親フォルダを含めてエンジンの配置先のパス全体を確認します。
+既定の配置先はリポジトリ直下の `UnrealEngine/` なので、リポジトリのパスも判定に含まれます。
+`-InstallDir` を使うと、指定した配置先のパスを確認します。
+
+パスに次の文字が含まれる場合、Setup はツールの導入やエンジンの取得を始める前に停止します。
+バージョンと配置先を表示し、両方の条件に当てはまる場合は両方の理由を示します。
+
+| 配置先のパスに含まれる文字 | ビルドで起こりうる問題 |
+|---|---|
+| ひらがな、カタカナ（半角を含む）、基本漢字（U+4E00–U+9FFF、使用言語を問わず） | どちらの版でもビルドが進まなくなることがあります。 |
+| 🧪（U+1F9EA） | `ue6-main-7dc0dff55638` では依存関係の確認（`MSB3073`）、`ue6-main-f9f48a4bf1b9` では `VNI.vproject` の読み込み（`V3000`）ですぐに失敗することがあります。 |
+
+判定範囲のすべての文字で問題を確認したわけではありません。絵文字の判定対象は 🧪 だけです。
+空白は使えます。リポジトリのパスだけに日本語や 🧪 が含まれる場合も使えます。
+Setup が停止したら、リポジトリはそのままで、親フォルダを含めてパス全体が ASCII 文字だけの空フォルダを指定してやり直してください。
 
 ```bat
-Setup.bat -InstallDir D:\VerseEngine
+.\Setup.bat -InstallDir "F:\VerseEngine"
 ```
 
-もう一度 `Setup.bat` を実行すると、同じフォルダを選んだバージョンに切り替えてビルドし直します。
+同じ配置先を使うと、選んだバージョンに切り替えてビルドし直します。別の配置先を選ぶと、以前のエンジンは元の場所に残ります。
+ビルドと動作確認が成功すると、新しい配置先が `VersePlayground.local.json` に保存されます。
 
 ## Verse を実行する
+
+`-InstallDir` を使った場合は、以下のコマンドの `UnrealEngine` を指定した配置先に置き換えてください。
 
 ```bat
 UnrealEngine\Engine\Binaries\Win64\verse.exe Samples\HelloWorld\HelloWorld.verse
@@ -67,6 +90,17 @@ Main(Args:[]string, Env:[string]string)<suspends>:void =
 ```
 
 コンパイルエラーは `ファイル(行,列,行,列): Verse compiler error V3506: ...` の形式で表示されます。
+
+たとえば作業フォルダに `例 🧪\挨拶.verse` がある場合は、Setup が表示した `verse.exe` のパスを使ってコマンドプロンプトで実行します。
+
+```bat
+"F:\VerseEngine\Engine\Binaries\Win64\verse.exe" "例 🧪\挨拶.verse" "東京 駅" "" 🧪
+```
+
+相対パスは `verse.exe` を起動したフォルダから探します。`Args` の先頭には相対パスでも絶対パスでも指定した表記が残ります。
+この例では `例 🧪\挨拶.verse`、`東京 駅`、空文字、`🧪` の 4 要素です。
+VS Code ではファイルを開き、Ctrl+Shift+F5 で引数付き実行、Shift+F5 で引数付きデバッグを選びます。
+入力欄には追加引数だけを空白で区切って入力します。二重引用符でまとめられるので、`"東京 駅" 🧪` は 2 つの追加引数になります。
 
 ### サンプル
 
@@ -178,6 +212,7 @@ Setup はパッチを当てたファイルを `VersePlayground.local.json` に�
 | `debugger-constructor-self` | `<constructor>` 関数の中や、そこから呼ばれる関数の中で止まると、デバッグ中に `verse.exe` が終了する。エンジンはコンストラクタ関数のために生成するラッパを Self なしで呼び、デバッガはそのフレームを含むコールスタックを作るときにプログラムを止めてしまう |
 | `verse-simulation-sleep` | `verse.exe` には `Sleep` が無く、`GetSecondsSinceEpoch` は実行中ずっと起動時の時刻を返す。Epic の VerseSimulation モジュール（`Sleep` と `GetSimulationElapsedTime` を宣言している）を組み込み、ゲームのワールドが無いプログラム用に実装する。時刻はスクリプトが再開するたびに進み、`Sleep` は実時間で待つ。ブレークポイントで止めていた時間は数えない |
 | `verse-ide-analysis` | `verse.exe` は実行するファイルしかコンパイルしないので、同じフォルダの別ファイルの関数は呼べず、エディタは実行と同じコンパイラで Verse のコードをチェックできない。`verse.exe` がフォルダ直下の `.verse` をすべて 1 つのプログラムとしてコンパイルする（500 ファイル、32 MB まで）ようにし、エディタの要求を標準入力で受けて標準出力に答える `--ide-request`（フォルダの診断、位置ごとのホバーと定義）を足す。Epic の VerseAssist モジュールを組み込む。対応は `ue6-main-f9f48a4bf1b9` と `ue6-main-7dc0dff55638` |
+| `verse-utf8-arguments` | Windows のコマンドライン引数を UTF-8 に変換し、スクリプトのパスや引数に含まれる日本語や絵文字を保つ |
 
 #### パッチを公開するときの決まり
 

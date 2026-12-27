@@ -500,6 +500,37 @@ function Select-EngineVersion {
     return $Versions[$choice - 1]
 }
 
+# Only the full engine path affects these builds. The repository can stay where it is.
+function Test-EngineInstallPath {
+    param([object] $EngineVersion)
+
+    if ($EngineVersion.Name -notin @('ue6-main-7dc0dff55638', 'ue6-main-f9f48a4bf1b9')) {
+        return
+    }
+
+    # Use ASCII escapes for Windows PowerShell 5.1. Match kana and common CJK ideographs
+    # separately from the specific supplementary character that caused immediate failures.
+    $reasons = @()
+    $kanaOrKanji = '[\u3041-\u3096\u309D-\u309F\u30A1-\u30FA\u30FC-\u30FF\u4E00-\u9FFF\uFF66-\uFF9D]'
+    if ($InstallDir -cmatch $kanaOrKanji) {
+        $reasons += 'The build may stall with kana or CJK ideographs in the engine path.'
+    }
+    if ($InstallDir.Contains([char]::ConvertFromUtf32(0x1F9EA))) {
+        if ($EngineVersion.Name -eq 'ue6-main-7dc0dff55638') {
+            $reasons += 'U+1F9EA in the engine path can cause the dependency check to fail (MSB3073).'
+        }
+        else {
+            $reasons += 'U+1F9EA in the engine path can prevent the build from reading VNI.vproject (V3000).'
+        }
+    }
+
+    if ($reasons.Count -gt 0) {
+        throw ("Cannot install $($EngineVersion.Name) in '$InstallDir'. " + ($reasons -join ' ') +
+            ' Keep the repository in place and choose an empty folder with an ASCII-only path, including all parents. ' +
+            'For example, run .\Setup.bat -InstallDir "F:\VerseEngine"')
+    }
+}
+
 # Brings the checkout to the chosen commit with only the listed directories. The sparse checkout is configured
 # before the first fetch, so files outside the list are never written. With --filter=blob:none the server sends
 # file contents only for the paths that are checked out.
@@ -558,7 +589,7 @@ function Read-LocalState {
     }
 
     try {
-        return Get-Content -LiteralPath $LocalStateFile -Raw | ConvertFrom-Json
+        return Get-Content -LiteralPath $LocalStateFile -Raw -Encoding UTF8 | ConvertFrom-Json
     }
     catch {
         Write-Warning "$LocalStateFile could not be read, so the patches chosen last time are not known: $_"
@@ -955,6 +986,7 @@ $InstallDir = [System.IO.Path]::GetFullPath($InstallDir)
 Test-Prerequisites
 $previousState = Read-LocalState
 $engineVersion = Select-EngineVersion -Versions (Get-EngineVersions)
+Test-EngineInstallPath -EngineVersion $engineVersion
 if (-not $engineVersion.Verified) {
     Write-Warning "$($engineVersion.Name) has not been verified. The build may fail."
 }

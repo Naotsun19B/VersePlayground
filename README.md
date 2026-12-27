@@ -45,15 +45,40 @@ Setup downloads about 230 MB with git and about 1 GB of binary dependencies. Fet
 7. If VS Code is installed, Setup asks whether to install the Verse Playground extension (see [VS Code](#vs-code)).
    `-InstallExtension Yes` or `-InstallExtension No` answers without asking.
 
-The engine goes to `UnrealEngine/` by default. Use `-InstallDir` to put it somewhere else.
+For Unicode paths and arguments, select `ue6-main-f9f48a4bf1b9` or `ue6-main-7dc0dff55638`.
+If you already have `verse.exe`, update this repository and run `Setup.bat` again to rebuild it with the
+`verse-utf8-arguments` patch. Repeat any `-InstallDir` you used to rebuild in the same folder.
+
+### Choosing an engine folder
+
+For these two versions, Setup checks the full engine path, including all parent folders, after you select a
+version. The default is `UnrealEngine/` under this repository, so the repository path is part of that check.
+With `-InstallDir`, Setup checks the folder you specify instead.
+
+Setup stops before installing tools or downloading the engine if it finds either of the following in that path.
+It shows the version, path and both reasons if both apply.
+
+| Characters in the engine path | Build risk |
+|---|---|
+| Hiragana, katakana (including half-width forms), or CJK ideographs (U+4E00–U+9FFF) in any language | The build may stall on either version. |
+| 🧪 (U+1F9EA) | The build may fail immediately during the dependency check (`MSB3073`) on `ue6-main-7dc0dff55638` or when reading `VNI.vproject` (`V3000`) on `ue6-main-f9f48a4bf1b9`. |
+
+These checks cover character ranges, but individual characters have not all been tested. The emoji check
+applies only to 🧪. Spaces are fine, and Japanese text or 🧪 in the repository path alone is fine too.
+If Setup stops, leave the repository in place and retry with an empty engine folder whose entire path uses
+ASCII characters, including all parent folders.
 
 ```bat
-Setup.bat -InstallDir D:\VerseEngine
+.\Setup.bat -InstallDir "F:\VerseEngine"
 ```
 
-Running `Setup.bat` again switches the same folder to the chosen version and rebuilds it.
+Reusing a folder switches its engine to the chosen version and rebuilds it.
+If you choose a different folder, Setup leaves the previous engine in place and saves the new location in `VersePlayground.local.json` after
+the build and its checks succeed.
 
 ## Running Verse
+
+If you used `-InstallDir`, replace `UnrealEngine` in the commands below with that folder.
 
 ```bat
 UnrealEngine\Engine\Binaries\Win64\verse.exe Samples\HelloWorld\HelloWorld.verse
@@ -71,6 +96,18 @@ Main(Args:[]string, Env:[string]string)<suspends>:void =
 ```
 
 Compile errors are printed as `file(line,column,line,column): Verse compiler error V3506: ...`.
+
+For example, if you have `例 🧪\挨拶.verse` in your working folder, run this in Command Prompt using the
+path to `verse.exe` printed by Setup.
+
+```bat
+"F:\VerseEngine\Engine\Binaries\Win64\verse.exe" "例 🧪\挨拶.verse" "東京 駅" "" 🧪
+```
+
+Relative paths start in the folder where you launch `verse.exe`. The first element of `Args` keeps the path
+as supplied, relative or absolute. Here the four elements are `例 🧪\挨拶.verse`, `東京 駅`, an empty string and `🧪`.
+In VS Code, open the file and press Ctrl+Shift+F5 to run or Shift+F5 to debug with arguments. Enter only
+the extra arguments, separated by spaces. Double quotes group words, so `"東京 駅" 🧪` adds two arguments.
 
 ### Samples
 
@@ -188,6 +225,7 @@ checkout to another version, so switching versions and choosing other patches bo
 | `debugger-constructor-self` | Debugging ends `verse.exe` when it stops inside a `<constructor>` function, or in a function that one calls. The engine calls the wrapper it generates for a constructor function without a Self, and the debugger stops the program when it lists a call stack with such a frame |
 | `verse-simulation-sleep` | `verse.exe` has no `Sleep`, and `GetSecondsSinceEpoch` returns the start time for the whole run. It links Epic's VerseSimulation module, which declares `Sleep` and `GetSimulationElapsedTime`, and implements them for a program without a game world: the clock advances each time the script resumes, and `Sleep` waits in real time, without counting the time stopped at a breakpoint |
 | `verse-ide-analysis` | `verse.exe` compiles only the file it runs, so a function in another file of the same folder cannot be called, and an editor cannot check Verse code with the compiler that runs it. It makes `verse.exe` compile every `.verse` file directly in the folder as one program (up to 500 files and 32 MB), and adds `--ide-request`, which answers one editor request on stdin and stdout: the diagnostics of a folder, or the hover text or the definition at a position. It links Epic's VerseAssist module. Applies to `ue6-main-f9f48a4bf1b9` and `ue6-main-7dc0dff55638` |
+| `verse-utf8-arguments` | Preserves Unicode in script paths and arguments by converting Windows command-line arguments to UTF-8 |
 
 #### Rules for publishing a patch
 

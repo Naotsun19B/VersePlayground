@@ -16,8 +16,9 @@ context lines and its removed lines. This script fails when:
 Run it before committing a new or changed patch.
 
 When -VersePath is given, the script also runs command tests against that verse.exe, which must have been built with
-Patches/verse-ide-analysis.patch. They cover the editor request mode (--ide-request: ping, check, hover, definition,
-malformed requests, four requests at once) and running a folder as one program. They build their .verse inputs in a
+Patches/verse-ide-analysis.patch and Patches/verse-utf8-arguments.patch. They cover the editor request mode
+(--ide-request: ping, check, hover, definition, malformed requests, four requests at once), script paths, arguments,
+and running a folder as one program. They build their .verse inputs in a
 temporary folder that is deleted at the end, and do not touch the repository. Without -VersePath only the quoted line
 count is checked.
 
@@ -26,6 +27,9 @@ Patch files to check. Defaults to every Patches/*.patch.
 
 .PARAMETER VersePath
 Path of a patched verse.exe. Turns on the command tests.
+
+.PARAMETER BaselineVersePath
+With -VersePath, compare an older verse.exe on the same files. Its ASCII control must pass. Unicode results are logged.
 
 .EXAMPLE
 .\Tools\Test-EnginePatches.ps1
@@ -36,7 +40,8 @@ Path of a patched verse.exe. Turns on the command tests.
 [CmdletBinding()]
 param(
     [string[]] $Path,
-    [string] $VersePath
+    [string] $VersePath,
+    [string] $BaselineVersePath
 )
 
 Set-StrictMode -Version 3.0
@@ -86,6 +91,9 @@ if (-not (Test-Path -LiteralPath $VersePath -PathType Leaf)) {
     exit 1
 }
 $VersePath = (Resolve-Path -LiteralPath $VersePath).ProviderPath
+if ($BaselineVersePath) {
+    $BaselineVersePath = (Resolve-Path -LiteralPath $BaselineVersePath).ProviderPath
+}
 
 $Utf8NoBom = New-Object System.Text.UTF8Encoding $false
 $script:CaseFailures = New-Object System.Collections.Generic.List[string]
@@ -201,10 +209,16 @@ function New-IdeRequestJson {
 # Starts verse.exe with the arguments and hands Stdin to it as UTF-8 without a BOM. Returns a handle for
 # Wait-VerseProcess. Several handles can be alive at once.
 function Start-VerseProcess {
-    param([string] $Arguments, [string] $Stdin, [string] $WorkingDirectory)
+    param(
+        [string] $Arguments,
+        [string] $Stdin,
+        [string] $WorkingDirectory,
+        [string] $Executable = $VersePath,
+        [switch] $KeepInputOpen
+    )
 
     $startInfo = New-Object System.Diagnostics.ProcessStartInfo
-    $startInfo.FileName = $VersePath
+    $startInfo.FileName = $Executable
     $startInfo.Arguments = $Arguments
     $startInfo.UseShellExecute = $false
     $startInfo.CreateNoWindow = $true
@@ -235,7 +249,9 @@ function Start-VerseProcess {
     catch [System.IO.IOException] {
         # The process ended without reading stdin. Its exit code and stderr tell why.
     }
-    $process.StandardInput.Close()
+    if (-not $KeepInputOpen) {
+        $process.StandardInput.Close()
+    }
 
     return [pscustomobject] @{
         Process = $process
@@ -251,6 +267,7 @@ function Wait-VerseProcess {
     try {
         if (-not $process.WaitForExit($TimeoutSeconds * 1000)) {
             $process.Kill()
+            [void] $process.WaitForExit(5000)
             throw "verse.exe did not finish within $TimeoutSeconds seconds."
         }
         return [pscustomobject] @{
@@ -288,12 +305,91 @@ function Invoke-IdeRequest {
     }
 }
 
+# Quote every CRT argument, including empty strings. Double backslashes only before literal and closing quotes.
+function ConvertTo-CrtArguments {
+    param([string[]] $Values)
+
+    $quoted = foreach ($value in $Values) {
+        $escaped = $value -replace '(\\*)"', '$1$1\"' -replace '(\\+)$', '$1$1'
+        '"' + $escaped + '"'
+    }
+    return $quoted -join ' '
+}
+
 # Runs verse.exe on a script like a user does and returns @{ ExitCode; Stdout; Stderr }.
 function Invoke-VerseRun {
     param([string[]] $ScriptArguments, [string] $WorkingDirectory)
 
-    $quoted = ($ScriptArguments | ForEach-Object { '"' + $_ + '"' }) -join ' '
+    $quoted = ConvertTo-CrtArguments $ScriptArguments
     return Wait-VerseProcess (Start-VerseProcess -Arguments $quoted -Stdin '' -WorkingDirectory $WorkingDirectory)
+}
+
+# Compare the strings inside Verse. Console encodings cannot establish what reached Main.
+function Test-ArgumentFixture {
+    param(
+        [string] $Label,
+        [string] $RelativePath,
+        [string[]] $ExtraArguments,
+        [string] $RawTail,
+        [switch] $Absolute,
+        [switch] $AsciiControl,
+        [switch] $EnableDebugger
+    )
+
+    $file = Join-Path $TestRoot $RelativePath
+    $scriptName = if ($Absolute) { $file } else { $RelativePath }
+    $expected = @($scriptName) + $ExtraArguments
+    $conditions = for ($index = 0; $index -lt $expected.Count; $index++) {
+        $literal = $expected[$index].Replace('\', '\\').Replace('"', '\"').Replace('{', '\{').Replace('}', '\}')
+        '        Args[' + $index + '] = "' + $literal + '"'
+    }
+    $marker = "FILE_$Label"
+    $source = @"
+# Copyright (c) 2026 Naotsun
+
+Main(Args:[]string, Env:[string]string)<suspends>:void =
+    Print("$marker")
+    if:
+        Args.Length = $($expected.Count)
+$($conditions -join [Environment]::NewLine)
+    then:
+        Print("ARGS_MATCH_$Label")
+    else:
+        Print("ARGS_DIFFER_$Label")
+"@
+    Set-TestFile $file $source
+
+    # A raw suffix exercises the CRT directly, independently of our quoting helper.
+    $commandLine = if ($RawTail) {
+        (ConvertTo-CrtArguments @($scriptName)) + ' ' + $RawTail
+    }
+    else {
+        ConvertTo-CrtArguments $expected
+    }
+    if ($EnableDebugger) {
+        $commandLine = '--enable-debugger ' + $commandLine
+    }
+
+    $builds = if ($BaselineVersePath) { 'baseline', 'current' } else { 'current' }
+    foreach ($build in $builds) {
+        $purpose = if ($build -eq 'baseline' -and -not $AsciiControl) { 'observe' } else { 'verify' }
+        Test-Case "$purpose $build $Label script path and arguments" {
+            $executable = if ($build -eq 'baseline') { $BaselineVersePath } else { $VersePath }
+            $handle = Start-VerseProcess -Arguments $commandLine -Stdin '' -Executable $executable `
+                -WorkingDirectory $TestRoot
+            $run = Wait-VerseProcess $handle -TimeoutSeconds 30
+            $loaded = $run.Stdout.Contains($marker)
+            $matched = $run.Stdout.Contains("ARGS_MATCH_$Label")
+            $result = "exit=$($run.ExitCode), loaded=$loaded, arguments=$matched"
+            if ($build -eq 'baseline') {
+                Write-Host "        baseline $Label $result"
+                if (-not $AsciiControl) {
+                    return
+                }
+            }
+            Assert-That ($run.ExitCode -eq 0 -and $loaded -and $matched) "$result. $($run.Stderr.Trim())"
+        }
+    }
 }
 
 function Assert-ResponseOk {
@@ -392,13 +488,28 @@ try {
 
     $japaneseFileName = "$japanese.verse"
     $japanesePathFolder = New-TestFolder "folder $japanese" @{ $japaneseFileName = $semanticText }
-    Test-Case 'check handles a Japanese folder and file name' {
+    Test-Case 'check reports the expected position in a Japanese folder and file name' {
         $reply = Invoke-IdeRequest (New-IdeRequestJson -Kind 'check' -Folder $japanesePathFolder)
         Assert-ResponseOk $reply
-        $errors = @(Get-Diagnostics $reply 'error')
-        Assert-That ($errors.Count -ge 1) 'No error was reported.'
-        Assert-That ($errors[0].path -eq (ConvertTo-IdePath (Join-Path $japanesePathFolder $japaneseFileName))) `
-            "The path of the error is '$($errors[0].path)'."
+        $expected = Get-TextPosition $semanticText 'Undefined'
+        $target = ConvertTo-IdePath (Join-Path $japanesePathFolder $japaneseFileName)
+        $matching = @(Get-Diagnostics $reply 'error' | Where-Object {
+                $target.Equals($_.path) -and $_.range.start.line -eq $expected.line -and
+                    $_.range.start.byte -eq $expected.byte
+            })
+        Assert-That ($matching.Count -ge 1) "No error at $target, line $($expected.line), byte $($expected.byte)."
+    }
+
+    Test-Case 'hover returns the integer type in a Japanese folder and file name' {
+        $text = "Identity(Value:int):int = Value`nMain():void =`n    Result := Identity(42)`n"
+        $folder = New-TestFolder "hover $japanese" @{ $japaneseFileName = $text }
+        $position = Get-TextPosition $text 'Identity' -Occurrence 1 -Delta 1
+        $request = New-IdeRequestJson -Kind 'hover' -Folder $folder -Target (Join-Path $folder $japaneseFileName) `
+            -Position $position
+        $reply = Invoke-IdeRequest $request
+        Assert-ResponseOk $reply
+        $hover = Get-Field $reply.Response 'hover'
+        Assert-That ($null -ne $hover -and $hover.text -cmatch 'Identity\(Value:\s*int\b') 'Expected Identity(Value:int).'
     }
 
     $crlfFolder = New-TestFolder 'crlf' @{ 'Main.verse' = $semanticText.Replace("`n", "`r`n") }
@@ -709,6 +820,62 @@ try {
             })
         Assert-That ($match.Count -ge 1) `
             "No diagnostic of check starts at line $($run.Line), column $($run.Column) of the run."
+    }
+
+    # --- CRT argument boundaries and UTF-8 paths --------------------------------------------------------------------
+
+    # Keep this script ASCII for Windows PowerShell 5.1, even when saved without a BOM.
+    $supplementary = [char]::ConvertFromUtf32(0x1F9EA)
+    $mixedArguments = @("$japanese $japanese", '', $supplementary, 'a""b', 'trailing slash\',
+        'slash\"quote', '--wait-for-debugger', '--ide-request')
+    Test-ArgumentFixture -Label 'ASCII' -RelativePath 'control\Main.verse' -AsciiControl `
+        -ExtraArguments @('plain', 'two words', '', 'a""b', 'trailing slash\')
+    Test-ArgumentFixture -Label 'ARGUMENTS' -RelativePath 'arguments\Main.verse' -ExtraArguments $mixedArguments
+    Test-ArgumentFixture -Label 'RELATIVE' -RelativePath ".\relative $japanese $supplementary\$japanese.verse" `
+        -ExtraArguments $mixedArguments
+    Test-ArgumentFixture -Label 'ABSOLUTE' -RelativePath "absolute $japanese\$japanese $supplementary.verse" `
+        -Absolute -ExtraArguments $mixedArguments
+    Test-ArgumentFixture -Label 'DEBUG' -RelativePath "debug $japanese\Main.verse" -EnableDebugger `
+        -ExtraArguments @($japanese, $supplementary)
+    Test-ArgumentFixture -Label 'RAW' -RelativePath 'raw\Main.verse' -RawTail '"a""b c" z' `
+        -ExtraArguments @('a"b c', 'z') -AsciiControl
+
+    Test-Case 'help takes precedence over debugger wait and opening a missing file' {
+        $run = Invoke-VerseRun @('--help', '--wait-for-debugger', 'missing.verse') $TestRoot
+        Assert-That ($run.ExitCode -eq 0 -and $run.Stdout.Contains('Usage: verse')) 'Expected successful help.'
+        Assert-That (-not $run.Stderr.Contains('Failed to open file')) 'Help attempted to open the file.'
+    }
+
+    # A valid mount reaches the existing unsupported-mount diagnostic, unlike malformed syntax.
+    $mount = '/' + $japanese + ':' + $japanesePathFolder
+    $failureCases = @(
+        @{ Label = 'no arguments'; Values = @(); Reason = 'Did not find script file path' }
+        @{ Label = 'unknown option'; Values = @('--ide-request-extra', 'control\Main.verse')
+            Reason = 'Unrecognized flag' }
+        @{ Label = 'missing script'; Values = @("missing $japanese.verse"); Reason = 'Failed to open file' }
+        @{ Label = 'missing mount'; Values = @('--mount'); Reason = 'Expected argument following' }
+        @{ Label = 'malformed mount'; Values = @('-m', $japanese); Reason = "Expected '<verse path>:<directory>'" }
+        @{ Label = 'valid mount'; Values = @('--mount', $mount, 'control\Main.verse')
+            Reason = 'Mounts are not yet implemented' }
+    )
+    foreach ($failure in $failureCases) {
+        Test-Case "command rejects $($failure.Label)" {
+            $run = Invoke-VerseRun -ScriptArguments $failure.Values -WorkingDirectory $TestRoot
+            Assert-That ($run.ExitCode -eq 1 -and $run.Stderr.Contains($failure.Reason)) `
+                "Expected '$($failure.Reason)', got exit $($run.ExitCode), stderr $($run.Stderr.Trim())."
+        }
+    }
+
+    Test-Case 'invalid UTF-16 fails before IDE input and reveals no arguments' {
+        # An open pipe would block a process that entered the IDE request handler.
+        $invalid = 'private-' + [char]0xD800 + '-value'
+        $line = ConvertTo-CrtArguments @('--ide-request', $invalid)
+        $handle = Start-VerseProcess -Arguments $line -Stdin '' -KeepInputOpen
+        $run = Wait-VerseProcess $handle -TimeoutSeconds 15
+        $message = 'Error: Failed to convert command-line arguments to UTF-8.'
+        Assert-That ($run.ExitCode -eq 1) 'Invalid UTF-16 should exit with code 1.'
+        Assert-That ($run.Stdout.Length -eq 0 -and $run.Stderr.TrimEnd([char[]] @(13, 10)).Equals($message)) `
+            'Expected only the fixed conversion diagnostic on stderr.'
     }
 
     # --- four requests at once --------------------------------------------------------------------------------------

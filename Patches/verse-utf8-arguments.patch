@@ -1,0 +1,130 @@
+Title: Preserve Unicode script paths and arguments on Windows
+
+Convert the wide CRT arguments to UTF-8 before starting the engine. Keep the original
+script name for Args and resolve only the copy used to open the script.
+
+diff --git a/Engine/Source/Programs/VerseCmd/Private/VerseCmd.cpp b/Engine/Source/Programs/VerseCmd/Private/VerseCmd.cpp
+--- a/Engine/Source/Programs/VerseCmd/Private/VerseCmd.cpp
++++ b/Engine/Source/Programs/VerseCmd/Private/VerseCmd.cpp
+@@ -21,2 +21,5 @@
+ #include "VerseVM/VVMSocketDebugger.h"
++#include "Windows/WindowsHWrapper.h"
++#include <stdint.h>
++#include <stdlib.h>
+ #include <stdio.h>  // for fprintf
+@@ -87,2 +90,2 @@
+-                const char* Colon = TCString<ANSICHAR>::Strchr(argv[i], ':');
++                const char* Colon = strchr(argv[i], ':');
+                 if (!Colon)
+@@ -98,3 +101,4 @@
+-                FUtf8StringView VersePath(argv[i], Colon - argv[i]);
+-                FUtf8StringView Directory(Colon + 1);
++                const int32 PathBytes = static_cast<int32>(Colon - argv[i]);
++                FUtf8StringView VersePath(reinterpret_cast<const UTF8CHAR*>(argv[i]), PathBytes);
++                FUtf8StringView Directory(reinterpret_cast<const UTF8CHAR*>(Colon + 1));
+                 OutCommandLine.Mounts.Add(
+@@ -110,3 +114,3 @@
+         {
+-            OutCommandLine.ScriptFilePath = FUtf8String(argv[i]);
++            OutCommandLine.ScriptFilePath = FUtf8String(reinterpret_cast<const UTF8CHAR*>(argv[i]));
+ 
+@@ -115,3 +119,3 @@
+             {
+-                OutCommandLine.ScriptArguments.Add(FUtf8String(argv[i]));
++                OutCommandLine.ScriptArguments.Add(FUtf8String(reinterpret_cast<const UTF8CHAR*>(argv[i])));
+             }
+@@ -184,4 +188,92 @@
+ 
+-AUTORTFM_DISABLE int main(int argc, char* argv[])
+-{
++namespace VerseCmd
++{
++    // Copyright (c) 2026 Naotsun
++
++    // The CRT has already parsed quotes and escapes. Keep those boundaries and own the
++    // UTF-8 storage across both initialization and shutdown without relying on UE allocators.
++    class FUtf8Arguments
++    {
++    public:
++        FUtf8Arguments() = default;
++        FUtf8Arguments(const FUtf8Arguments&) = delete;
++        FUtf8Arguments& operator=(const FUtf8Arguments&) = delete;
++
++        AUTORTFM_DISABLE ~FUtf8Arguments()
++        {
++            free(Bytes);
++            free(Argv);
++        }
++
++        AUTORTFM_DISABLE bool TryBuild(int Count, wchar_t* WideArgv[])
++        {
++            if (Count <= 0 || Argv || Bytes || static_cast<size_t>(Count) >= SIZE_MAX / sizeof(char*))
++            {
++                return false;
++            }
++
++            size_t Total = 0;
++            for (int Index = 0; Index < Count; ++Index)
++            {
++                const int Required = Convert(WideArgv[Index], nullptr, 0);
++                if (Required <= 0 || static_cast<size_t>(Required) > SIZE_MAX - Total)
++                {
++                    return false;
++                }
++                Total += Required;
++            }
++
++            Argv = static_cast<char**>(malloc((static_cast<size_t>(Count) + 1) * sizeof(char*)));
++            Bytes = static_cast<char*>(malloc(Total));
++            if (!Argv || !Bytes)
++            {
++                return false;
++            }
++
++            // Measure again to avoid retaining a separate length table. Each count includes the NUL.
++            size_t Offset = 0;
++            for (int Index = 0; Index < Count; ++Index)
++            {
++                const int Required = Convert(WideArgv[Index], nullptr, 0);
++                if (Required <= 0 || static_cast<size_t>(Required) > Total - Offset)
++                {
++                    return false;
++                }
++                Argv[Index] = Bytes + Offset;
++                if (Convert(WideArgv[Index], Argv[Index], Required) != Required)
++                {
++                    return false;
++                }
++                Offset += Required;
++            }
++            Argv[Count] = nullptr;
++            return Offset == Total;
++        }
++
++        AUTORTFM_DISABLE char** GetArgv() const { return Argv; }
++
++    private:
++        AUTORTFM_DISABLE static int Convert(const wchar_t* Input, char* Output, int Capacity)
++        {
++            return WideCharToMultiByte(CP_UTF8, WC_ERR_INVALID_CHARS, Input, -1, Output, Capacity, nullptr, nullptr);
++        }
++
++        char** Argv = nullptr;
++        char* Bytes = nullptr;
++    };
++}
++
++AUTORTFM_DISABLE int wmain(int argc, wchar_t* WideArgv[])
++{
++    VerseCmd::FUtf8Arguments Arguments;
++    if (!Arguments.TryBuild(argc, WideArgv))
++    {
++        fprintf(stderr, "Error: Failed to convert command-line arguments to UTF-8.\n");
++        fflush(stderr);
++        // UE's exit handlers require initialized object storage. Release our buffers before bypassing them.
++        Arguments.~FUtf8Arguments();
++        _Exit(1);
++    }
++    char** argv = Arguments.GetArgv();
++
+     FVerseCmdMainInitScope UEInitScope;
