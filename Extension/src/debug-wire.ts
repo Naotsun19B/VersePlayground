@@ -1,4 +1,4 @@
-// Copyright (c) 2026 Naotsun
+// Copyright (c) 2026-2027 Naotsun
 
 /**
  * Wire format of the Verse VM socket debugger that verse.exe starts with --wait-for-debugger or --enable-debugger.

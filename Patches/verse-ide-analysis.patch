@@ -16,7 +16,7 @@ index 000000000000..aa8263c260b0
 --- /dev/null
 +++ b/Engine/Source/Programs/VerseCmd/Private/IdeRequest.cpp
 @@ -0,0 +1,722 @@
-+// Copyright (c) 2026 Naotsun
++// Copyright (c) 2026-2027 Naotsun
 +
 +// VersePlayground: the analysis mode of verse.exe for an editor.
 +//
@@ -744,7 +744,7 @@ index 000000000000..6a1763471e4c
 --- /dev/null
 +++ b/Engine/Source/Programs/VerseCmd/Private/IdeRequest.h
 @@ -0,0 +1,14 @@
-+// Copyright (c) 2026 Naotsun
++// Copyright (c) 2026-2027 Naotsun
 +
 +// VersePlayground: the analysis mode of verse.exe for an editor. "verse --ide-request" reads one request as JSON from
 +// stdin and writes the answer as one line of JSON to stdout: the diagnostics of the program in a folder, or the hover
@@ -764,7 +764,7 @@ index 000000000000..feb9d1361df3
 --- /dev/null
 +++ b/Engine/Source/Programs/VerseCmd/Private/ProgramFiles.cpp
 @@ -0,0 +1,129 @@
-+// Copyright (c) 2026 Naotsun
++// Copyright (c) 2026-2027 Naotsun
 +
 +#include "ProgramFiles.h"
 +#include "Containers/StringConv.h"
@@ -899,7 +899,7 @@ index 000000000000..294e5150a7c3
 --- /dev/null
 +++ b/Engine/Source/Programs/VerseCmd/Private/ProgramFiles.h
 @@ -0,0 +1,52 @@
-+// Copyright (c) 2026 Naotsun
++// Copyright (c) 2026-2027 Naotsun
 +
 +// VersePlayground: the .verse files that make up one program. verse.exe compiles every .verse file directly in the
 +// folder of the file it runs, and an editor request checks the same files, so that the editor and a run agree.

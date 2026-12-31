@@ -1,4 +1,4 @@
-# Copyright (c) 2026 Naotsun
+# Copyright (c) 2026-2027 Naotsun
 
 <#
 .SYNOPSIS
@@ -345,7 +345,7 @@ function Test-ArgumentFixture {
     }
     $marker = "FILE_$Label"
     $source = @"
-# Copyright (c) 2026 Naotsun
+# Copyright (c) 2026-2027 Naotsun
 
 Main(Args:[]string, Env:[string]string)<suspends>:void =
     Print("$marker")

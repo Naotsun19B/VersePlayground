@@ -1,4 +1,4 @@
-// Copyright (c) 2026 Naotsun
+// Copyright (c) 2026-2027 Naotsun
 
 /**
  * Builds the Verse project (.vproject) that the language server reads.

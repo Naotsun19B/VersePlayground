@@ -1,4 +1,4 @@
-// Copyright (c) 2026 Naotsun
+// Copyright (c) 2026-2027 Naotsun
 
 import { execFile } from 'node:child_process';
 import { readdirSync } from 'node:fs';

@@ -1,4 +1,4 @@
-// Copyright (c) 2026 Naotsun
+// Copyright (c) 2026-2027 Naotsun
 
 // A stand-in for `verse.exe --ide-request`, started with the Node executable by the runner tests.
 // Usage: node fake-verse-ide.mjs [--ide-request] [mode] [milliseconds]

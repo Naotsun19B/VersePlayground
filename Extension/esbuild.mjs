@@ -1,4 +1,4 @@
-// Copyright (c) 2026 Naotsun
+// Copyright (c) 2026-2027 Naotsun
 
 // Bundles the extension into dist/extension.js and the language server into dist/server.js, each with its runtime
 // dependencies, so the .vsix needs no node_modules. Fails when dist/server.js would load vscode, which only exists

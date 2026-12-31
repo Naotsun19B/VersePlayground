@@ -1,4 +1,4 @@
-// Copyright (c) 2026 Naotsun
+// Copyright (c) 2026-2027 Naotsun
 
 import { isPathInside } from './engine-locator.ts';
 import { getProgramFolder, isInsideEngine, isSamePath } from './program-paths.ts';

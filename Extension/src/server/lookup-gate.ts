@@ -1,4 +1,4 @@
-// Copyright (c) 2026 Naotsun
+// Copyright (c) 2026-2027 Naotsun
 
 /** What the server knows about the engine of one tracked folder, reduced to the state name. */
 export type FolderEngineStatus = 'preparing' | 'ready' | 'unusable' | 'retryLater';

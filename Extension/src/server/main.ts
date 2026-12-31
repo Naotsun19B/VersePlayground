@@ -1,4 +1,4 @@
-// Copyright (c) 2026 Naotsun
+// Copyright (c) 2026-2027 Naotsun
 
 /*
  * Entry point of the language server, which the extension bundles as dist/server.js and starts in a plain Node process

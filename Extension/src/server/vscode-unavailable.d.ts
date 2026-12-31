@@ -1,4 +1,4 @@
-// Copyright (c) 2026 Naotsun
+// Copyright (c) 2026-2027 Naotsun
 
 // tsconfig.server.json resolves 'vscode' to this empty module, so code in src/server and src/shared fails the type
 // check when it uses the VS Code API. The language server runs in a plain Node process, where vscode does not exist.

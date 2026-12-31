@@ -1,4 +1,4 @@
-// Copyright (c) 2026 Naotsun
+// Copyright (c) 2026-2027 Naotsun
 
 /*
  * Path rules shared by the extension, the language server and the debug adapter.

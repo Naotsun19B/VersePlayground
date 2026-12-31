@@ -1,4 +1,4 @@
-// Copyright (c) 2026 Naotsun
+// Copyright (c) 2026-2027 Naotsun
 
 /*
  * Conversion between the two column units in play: LSP columns count UTF-16 code units, while verse.exe counts UTF-8

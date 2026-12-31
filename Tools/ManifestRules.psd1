@@ -1,4 +1,4 @@
-# Copyright (c) 2026 Naotsun
+# Copyright (c) 2026-2027 Naotsun
 
 # Rules that New-VersionManifest.ps1 combines with the UBT module graph of the target.
 # The module graph alone is not enough: UnrealBuildTool and the toolchain read files that no module declares.

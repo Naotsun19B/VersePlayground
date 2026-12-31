@@ -1,4 +1,4 @@
-// Copyright (c) 2026 Naotsun
+// Copyright (c) 2026-2027 Naotsun
 
 /*
  * The protocol between the language server and `verse.exe --ide-request`: building the request that goes to stdin and

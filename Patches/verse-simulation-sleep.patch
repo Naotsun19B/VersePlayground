@@ -31,7 +31,7 @@ index 000000000000..65b8275d801e
 --- /dev/null
 +++ b/Engine/Source/Programs/VerseCmd/Private/PlaygroundSimulation.cpp
 @@ -0,0 +1,142 @@
-+// Copyright (c) 2026 Naotsun
++// Copyright (c) 2026-2027 Naotsun
 +
 +// VersePlayground: the clock and Sleep of /Verse.org/Simulation for verse.exe.
 +//
@@ -179,7 +179,7 @@ index 000000000000..67323a70c4aa
 --- /dev/null
 +++ b/Engine/Source/Programs/VerseCmd/Private/PlaygroundSimulation.h
 @@ -0,0 +1,22 @@
-+// Copyright (c) 2026 Naotsun
++// Copyright (c) 2026-2027 Naotsun
 +
 +// VersePlayground: the clock and Sleep of /Verse.org/Simulation for verse.exe, which has no UWorld to provide them.
 +

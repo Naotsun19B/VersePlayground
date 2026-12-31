@@ -39,7 +39,7 @@ diff --git a/Engine/Source/Programs/VerseCmd/Private/VerseCmd.cpp b/Engine/Sourc
 -{
 +namespace VerseCmd
 +{
-+    // Copyright (c) 2026 Naotsun
++    // Copyright (c) 2026-2027 Naotsun
 +
 +    // The CRT has already parsed quotes and escapes. Keep those boundaries and own the
 +    // UTF-8 storage across both initialization and shutdown without relying on UE allocators.

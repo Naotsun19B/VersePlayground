@@ -1,4 +1,4 @@
-// Copyright (c) 2026 Naotsun
+// Copyright (c) 2026-2027 Naotsun
 
 /** Number of argument lines kept for each Verse file. Older lines drop off the end. */
 export const MAX_ARGUMENT_LINES_PER_FILE = 20;

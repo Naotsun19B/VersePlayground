@@ -1,4 +1,4 @@
-// Copyright (c) 2026 Naotsun
+// Copyright (c) 2026-2027 Naotsun
 
 /*
  * The text of the files whose positions have to be converted. verse.exe answers in UTF-8 byte offsets of the text it

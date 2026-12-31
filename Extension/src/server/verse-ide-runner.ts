@@ -1,4 +1,4 @@
-// Copyright (c) 2026 Naotsun
+// Copyright (c) 2026-2027 Naotsun
 
 /*
  * Runs `verse.exe --ide-request`: one process per request. The request goes to stdin as JSON, the answer is the one

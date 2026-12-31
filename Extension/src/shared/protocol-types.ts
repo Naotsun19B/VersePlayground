@@ -1,4 +1,4 @@
-// Copyright (c) 2026 Naotsun
+// Copyright (c) 2026-2027 Naotsun
 
 /*
  * Names and payloads of the custom messages between the extension (client) and the language server. The standard LSP

@@ -1,4 +1,4 @@
-// Copyright (c) 2026 Naotsun
+// Copyright (c) 2026-2027 Naotsun
 
 /*
  * Watches the folders of programs that lie outside the workspace, where the client's file events do not reach.

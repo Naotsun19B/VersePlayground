@@ -1,4 +1,4 @@
-# Copyright (c) 2026 Naotsun
+# Copyright (c) 2026-2027 Naotsun
 
 # Checks that an engine patch in Patches/ stays within what the Unreal Engine EULA lets this repository publish.
 # Section 5(a)(ii) allows distributing snippets of Engine Code, up to 30 lines, with a patch, as long as the snippets

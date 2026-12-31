@@ -1,4 +1,4 @@
-// Copyright (c) 2026 Naotsun
+// Copyright (c) 2026-2027 Naotsun
 
 /*
  * Decides which engine analyzes a folder, whether the user allows running it, and whether its verse.exe can answer.

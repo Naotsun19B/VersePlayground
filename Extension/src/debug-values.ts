@@ -1,4 +1,4 @@
-// Copyright (c) 2026 Naotsun
+// Copyright (c) 2026-2027 Naotsun
 
 /**
  * Module path qualifier that verse.exe puts in front of names, such as "(/user@localhost/point:)" in

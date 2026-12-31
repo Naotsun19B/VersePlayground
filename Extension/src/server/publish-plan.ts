@@ -1,4 +1,4 @@
-// Copyright (c) 2026 Naotsun
+// Copyright (c) 2026-2027 Naotsun
 
 /*
  * Turns the diagnostics of one answer into the list of publishDiagnostics notifications to send. This is a pure

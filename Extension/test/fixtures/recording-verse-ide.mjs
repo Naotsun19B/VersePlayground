@@ -1,4 +1,4 @@
-// Copyright (c) 2026 Naotsun
+// Copyright (c) 2026-2027 Naotsun
 
 // A stand-in for `verse.exe --ide-request` that records when it ran, so that a test can measure from the processes'
 // side how many of them ran at the same time.
